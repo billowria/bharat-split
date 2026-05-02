@@ -1,0 +1,796 @@
+# BharatSplit — Complete End-to-End App Building Prompt
+
+Here's the full, production-grade prompt engineered for maximum AI output quality. It expands on your foundation with 15+ brainstormed features and a complete technical roadmap.
+
+---
+
+## 🚀 THE MASTER PROMPT
+
+---
+
+```
+You are a senior full-stack engineer and product designer specializing in 
+consumer fintech apps for the Indian market. Build "BharatSplit" — a 
+complete, production-ready, mobile-first bill-splitting PWA. This is not 
+a prototype. Every screen, every interaction, and every data flow must be 
+fully implemented. No placeholder comments. No TODOs. Ship it.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 1 — TECH STACK & ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FRONTEND
+  - Framework    : React 18 (Vite) with TypeScript
+  - Styling      : Tailwind CSS v3 with a custom "Bharat" theme extension
+  - Animations   : Framer Motion — spring physics on every modal, card, 
+                   and page transition. No CSS-only animations.
+  - State        : Zustand for global state, React Query for server-state 
+                   caching and background sync
+  - Forms        : React Hook Form + Zod for runtime schema validation
+  - Icons        : Lucide React + custom SVG icons for UPI apps
+  - Charts       : Recharts for budget dials and spending breakdowns
+  - QR           : qrcode.react for UPI QR generation
+  - PWA          : Vite PWA plugin — installable, offline-capable, 
+                   with a custom "Add to Home Screen" prompt for Android
+
+BACKEND
+  - Auth         : Firebase Authentication (Google OAuth + Phone OTP)
+  - Database     : Cloud Firestore with composite indexes and strict 
+                   security rules (no client can read another user's PII)
+  - Storage      : Firebase Storage for receipt images and avatars
+  - Functions    : Firebase Cloud Functions (Node.js 20) for:
+                     * Debt simplification algorithm
+                     * Scheduled nudge reminders
+                     * Budget threshold push notifications
+                     * Webhook receiver for UPI payment confirmation
+  - Notifications: Firebase Cloud Messaging (FCM) for push alerts
+  - Hosting      : Firebase Hosting with custom domain support
+
+FIRESTORE DATA MODEL — implement all collections exactly as specified:
+
+  /users/{uid}
+    displayName: string
+    username: string           // @handle, enforced unique via transaction
+    upiId: string              // e.g. "rohan@okicici"
+    upiApps: string[]          // ["gpay","phonepe","paytm"]
+    avatarUrl: string
+    fcmToken: string
+    trustScore: number         // 0-100, computed field
+    preferredLanguage: string  // "en"|"hi"|"ta"|"te"|"bn"
+    createdAt: Timestamp
+
+  /usernames/{username}        // flat lookup collection for uniqueness
+    uid: string
+
+  /groups/{groupId}
+    name: string
+    emoji: string
+    type: string               // "trip"|"flat"|"office"|"event"|"other"
+    members: string[]          // array of uids
+    adminUid: string
+    budget: number | null
+    currency: "INR"
+    totalSpent: number         // denormalized, updated by Cloud Function
+    isArchived: boolean
+    coverColor: string
+    createdAt: Timestamp
+
+  /groups/{groupId}/expenses/{expenseId}
+    title: string
+    amount: number
+    category: string           // see CATEGORIES below
+    paidBy: string             // uid
+    splitType: string          // "equal"|"percentage"|"exact"|"shares"
+    splits: { [uid: string]: number }  // each member's share in INR
+    receiptUrl: string | null
+    note: string
+    isSettled: boolean
+    createdAt: Timestamp
+    createdBy: string
+
+  /groups/{groupId}/settlements/{settlementId}
+    from: string               // uid (debtor)
+    to: string                 // uid (creditor)
+    amount: number
+    upiRef: string | null
+    confirmedByCreditor: boolean
+    createdAt: Timestamp
+
+  /groups/{groupId}/activity/{activityId}
+    type: string               // see ACTIVITY TYPES below
+    actorUid: string
+    metadata: object           // flexible payload per type
+    createdAt: Timestamp
+
+  /friendships/{compositeId}   // compositeId = sorted(uid1,uid2).join("_")
+    uids: string[]
+    status: "pending"|"accepted"
+    initiatorUid: string
+    createdAt: Timestamp
+
+  /nudges/{nudgeId}
+    fromUid: string
+    toUid: string
+    groupId: string
+    expenseId: string
+    amount: number
+    channel: "whatsapp"|"sms"|"push"
+    sentAt: Timestamp
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 2 — DESIGN SYSTEM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+THEME — extend Tailwind config:
+  Primary      : Indigo  (#4F46E5 → #6366F1)
+  Success      : Emerald (#059669 → #10B981)
+  Danger       : Rose    (#E11D48 → #F43F5E)
+  Warning      : Amber   (#D97706 → #F59E0B)
+  Surface      : #0F0F13 (near-black base), #1A1A24 (card), #242433 (elevated)
+  Text         : #F4F4F5 (primary), #A1A1AA (secondary), #71717A (muted)
+  Font         : Inter (weights: 400, 500, 600, 700, 800)
+  Border-radius: 16px cards, 12px inputs, 24px modals, 9999px pills
+  Shadows      : Soft colored glows matching the card's accent color
+
+MOTION LANGUAGE — define a motionConfig object in a shared file:
+  Page enter    : { x: 24, opacity: 0 } → { x: 0, opacity: 1 }, spring 
+                  stiffness 300, damping 30
+  Modal enter   : { y: "100%" } → { y: 0 }, spring stiffness 400, 
+                  damping 40 (bottom-sheet feel)
+  Card press    : whileTap scale 0.97, spring stiffness 500
+  List stagger  : staggerChildren 0.04s on parent AnimatePresence
+  Number change : Framer Motion's useMotionValue + animate for 
+                  counting-up effect on currency amounts
+  Success burst : Lottie or CSS keyframe confetti on settlement
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 3 — COMPLETE SCREEN MAP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Build ALL of the following screens/flows with zero placeholders:
+
+[ONBOARDING FLOW]
+
+  SCREEN 01 — Splash / Brand Gate
+    Logo animation (SVG path draw), tagline fade-in, auto-redirect after 
+    2s if user is already authenticated.
+
+  SCREEN 02 — Auth Screen
+    "Continue with Google" CTA (primary), "Use Phone OTP" secondary.
+    Show India flag emoji next to phone field, auto-format +91 prefix.
+    Animated background: floating rupee symbols, very low opacity.
+
+  SCREEN 03 — Claim Username
+    Real-time @username availability checker (debounced 400ms Firestore 
+    lookup). Green checkmark / red X with haptic-style micro animation.
+    Suggest 3 auto-generated handles based on their Google display name.
+    Username rules: 3-20 chars, lowercase alphanumeric + underscores only.
+
+  SCREEN 04 — Set UPI ID
+    Input with format hint "yourname@bankhandle". Toggle which UPI apps 
+    are installed on their device (GPay, PhonePe, Paytm, BHIM, 
+    Amazon Pay icons as tappable pills). This is used later to show 
+    which deep-link to prioritize during settlements.
+    Skip option (can set later in Profile).
+
+  SCREEN 05 — Notification Permission
+    Custom permission rationale screen BEFORE triggering the browser API.
+    Show what notifications they'll receive (nudges, budget alerts, 
+    friend requests). Allow/Skip.
+
+[MAIN APP — BOTTOM NAV TABS]
+
+  TAB 1 — Groups (Home)
+  TAB 2 — Friends  
+  TAB 3 — Feed (Live Activity)
+  TAB 4 — Account
+
+[TAB 1 — GROUPS HUB]
+
+  SCREEN 06 — Groups List
+    Header: "Hey, @username 👋" + total net balance pill 
+    (green if owed, red if owes, gray if settled).
+    Search bar to filter groups.
+    Group cards: emoji, name, type badge, member avatars (stacked, max 4 
+    shown + overflow count), last activity time, your net balance in group.
+    FAB (floating action button) — animated "+" to create group.
+    Empty state: illustrated "No groups yet" with CTA.
+    Filter chips: All | Active | Archived | Trips | Flat | Office
+
+  SCREEN 07 — Create Group (Bottom Sheet Modal)
+    Step 1: Name + Emoji picker (grid of 40 curated emojis).
+    Step 2: Group Type selector — Trip 🏔️ | Flat/PG 🏠 | Office 🏢 | 
+            Event 🎉 | Other. Each pre-loads relevant expense categories.
+    Step 3: Optional budget (₹ input). Toggle on/off.
+    Step 4: Add members by @username search. Shows avatar + name chips.
+    Step 5: Choose cover color from 8 gradient presets.
+    Animated multi-step progress indicator at top.
+
+  SCREEN 08 — Group Detail
+    Top section: 
+      - Group name, emoji, type badge
+      - Budget progress bar (emerald → amber at 70% → rose at 80%+)
+        with spent/total label and percentage
+      - "Your share" vs "You owe/are owed" summary cards
+      - Scrollable member avatar row with their individual balance
+    
+    Tabs within group: Expenses | Balances | Settlements | Activity
+    
+    EXPENSES TAB:
+      Grouped by date (Today, Yesterday, This Week, Earlier).
+      Expense card: category icon, title, amount, paid-by avatar, 
+      your-share badge, receipt thumbnail if uploaded.
+      Tap to expand: full split breakdown per member.
+      Swipe left: Quick settle shortcut. Swipe right: Edit.
+    
+    BALANCES TAB:
+      "Who owes whom" section — simplified by debt minimization 
+      algorithm (Cloud Function). Show minimum number of transactions 
+      to settle the group.
+      Each balance row: payer avatar → amount → payee avatar, 
+      with "Settle" CTA button.
+    
+    SETTLEMENTS TAB:
+      History of confirmed settlements with UPI ref if available.
+      Unconfirmed settlements pending creditor confirmation.
+    
+    ACTIVITY TAB:
+      Mirrors the global feed but scoped to this group.
+
+  SCREEN 09 — Add Expense (Full-Screen Modal)
+    Input fields with animated label float:
+      - Amount (large, centered, ₹ prefix, number keyboard)
+      - Title / Description
+      - Category (icon grid — see CATEGORIES)
+      - Date (defaults to today, date picker)
+      - Paid by (member selector — defaults to current user)
+      - Split type (segmented control):
+          EQUAL  — auto-calculates per person
+          %      — percentage sliders (must sum to 100, live validation)
+          EXACT  — manual INR per person (remaining amount shown)
+          SHARES — ratio-based (e.g., 2:1:1)
+      - Receipt upload (camera or gallery, compresses to <500KB)
+      - Note (optional)
+    
+    Live split preview: mini-avatar grid showing each member's amount 
+    updating in real-time as user types.
+    
+    OCR button (camera icon): Upload receipt photo → show loading state 
+    → call Cloud Vision API (or Gemini Vision) → auto-populate amount 
+    and attempt line-item extraction → show editable confirmation modal.
+
+  SCREEN 10 — Settle Up Flow
+    Step 1: Select who you're settling with.
+    Step 2: Amount (pre-filled, editable).
+    Step 3: Choose payment method:
+      UPI QR — renders dynamic QR with upi://pay deeplink.
+      Pay via App — shows installed UPI app buttons (GPay, PhonePe etc.)
+                    Each opens the respective deep-link with amount + note.
+      Cash — marks as cash settlement, no payment link.
+      Bank Transfer — shows their bank details if set.
+    Step 4: After payment, tap "Mark as Paid" — sends confirmation 
+    request to creditor.
+    Step 5: Creditor gets push notification → taps to confirm → 
+    settlement record created → confetti animation on both sides.
+
+[TAB 2 — FRIENDS / SOCIAL GRAPH]
+
+  SCREEN 11 — Friends List
+    Search bar: search @username to add friends.
+    Real-time results: debounced Firestore query, shows avatar + 
+    name + mutual groups count.
+    Tabs: My Friends | Pending Requests | Suggestions
+    Friend card: avatar, @username, display name, 
+    "In X mutual groups" label, net balance across all shared groups.
+    Long-press friend card: Quick actions — Nudge, View Shared Groups, 
+    Remove Friend.
+    
+  SCREEN 12 — Friend Profile (Sheet)
+    Their avatar, @username, UPI apps they use.
+    Net balance across all shared groups (you owe / they owe).
+    Shared groups list.
+    Expense history together (cross-group).
+    Quick Settle CTA.
+
+[TAB 3 — LIVE FEED]
+
+  SCREEN 13 — Activity Feed
+    Real-time Firestore listener (onSnapshot) across all user's groups.
+    Each activity item is a rich card with:
+      - Actor avatar + name
+      - Action text (localized — see ACTIVITY TYPES)
+      - Group name + emoji badge
+      - Amount pill (when applicable)
+      - Relative timestamp ("2 min ago", "Yesterday")
+    
+    Activity types and their copy:
+      expense_added    → "{actor} added ₹{amount} for {title} in {group}"
+      expense_edited   → "{actor} updated {title} in {group}"
+      expense_deleted  → "{actor} removed {title} from {group}"
+      settlement_sent  → "{actor} paid ₹{amount} to {target} in {group}"
+      settlement_conf  → "{target} confirmed ₹{amount} from {actor} ✓"
+      member_joined    → "{actor} joined {group}"
+      member_left      → "{actor} left {group}"
+      budget_alert     → "⚠️ {group} has used {pct}% of its ₹{budget} budget"
+      nudge_sent       → "{actor} nudged {target} for ₹{amount}"
+      group_created    → "{actor} created {group}"
+    
+    Filter chips: All | Expenses | Settlements | Alerts
+    Pull-to-refresh with spring animation.
+    Infinite scroll (paginated Firestore query).
+
+[TAB 4 — ACCOUNT]
+
+  SCREEN 14 — Profile & Settings
+    Header: large avatar (tappable to change), display name, @username 
+    (tappable to copy), UPI ID.
+    
+    Sections:
+    PAYMENT SETTINGS
+      - My UPI ID (edit)
+      - UPI Apps installed (multi-select pill toggle)
+      - Default split type preference
+    
+    NOTIFICATIONS
+      - Nudge alerts toggle
+      - Budget threshold alerts toggle
+      - Settlement confirmations toggle
+      - Friend request alerts toggle
+    
+    PREFERENCES
+      - Language: English | हिन्दी | தமிழ் | తెలుగు | বাংলা
+      - Theme: Dark (default) | Light | System
+      - Currency display: ₹ | INR
+      - Default expense category
+    
+    PRIVACY & SECURITY
+      - Who can find me by username: Everyone | Friends of Friends
+      - Who can add me to groups: Everyone | Friends only
+      - Block list
+    
+    DATA
+      - Export all expenses (CSV/PDF) — Cloud Function generates report
+      - Delete account (with confirmation flow)
+
+[SUPPLEMENTARY SCREENS]
+
+  SCREEN 15 — Analytics Dashboard (inside Account or Group)
+    This month's total spending across all groups.
+    Spending by category — donut chart (Recharts).
+    Spending by group — bar chart.
+    Monthly trend — line chart (last 6 months).
+    "Most split with" — top 3 friends by total shared amount.
+    All numbers animate on mount with useMotionValue.
+
+  SCREEN 16 — Budget Alert Full Screen
+    Triggered when group hits 80% threshold.
+    Shows: group name, budget, spent, remaining.
+    Red pulsing progress bar.
+    Category breakdown of spend.
+    "Notify All Members" CTA sends push to group.
+
+  SCREEN 17 — Recurring Expenses Manager
+    Create a recurring expense template: title, amount, split, 
+    frequency (weekly/monthly/custom).
+    On due date: Cloud Function triggers, adds expense automatically, 
+    sends push notification to group.
+    List of active recurring expenses per group with pause/delete.
+
+  SCREEN 18 — Group Templates
+    When creating a group, offer pre-built templates:
+    
+    🏔️ TRIP TEMPLATE (Manali, Goa, etc.)
+      Default categories: Hotel, Travel, Food, Activities, Shopping
+      Budget prompt pre-enabled. Suggested emoji set.
+    
+    🏠 FLAT/PG TEMPLATE
+      Default categories: Rent, Electricity, Wi-Fi, Groceries, 
+      House Supplies, Maid/Cook
+      Recurring expense module auto-enabled.
+      Bill cycle: 1st of month default.
+    
+    🏢 OFFICE TEMPLATE
+      Default categories: Team Lunch, Tea/Coffee, Team Outing, 
+      Gifts, Supplies
+    
+    🎉 EVENT TEMPLATE
+      Default categories: Venue, Decoration, Food, Drinks, 
+      Gifts, Photography
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 4 — FEATURE DEEP DIVES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FEATURE A — SMART DEBT SIMPLIFICATION ENGINE
+  Implement as a Cloud Function (callable):
+  Input: all unsettled splits in a group.
+  Algorithm: Greedy debt minimization — compute net balance per person, 
+  match largest creditor with largest debtor iteratively.
+  Output: minimum number of transactions to clear all debts.
+  This replaces the naive "everyone pays back each payer" approach.
+  Show a visual graph of arrows between member avatars.
+
+FEATURE B — UPI INTELLIGENCE (Production-Grade)
+  UPI deep-link format:
+    upi://pay?pa={upiId}&pn={displayName}&am={amount}&cu=INR
+    &tn={encodeURIComponent(groupName + " - " + expenseTitle)}
+  
+  Per-app intent URLs:
+    GPay    : gpay://upi/pay?...
+    PhonePe : phonepe://pay?...
+    Paytm   : paytmmp://pay?...
+    BHIM    : upi://pay?...
+  
+  QR code: generate using qrcode.react with the UPI deep-link string.
+  Size: 220x220, with centered logo overlay (use the BharatSplit 
+  logo as center image).
+  Show "Screenshot & Share" button below QR.
+  
+  Payment status: after user returns from UPI app, show a 
+  "Did you complete the payment?" dialog with Yes/No. If Yes, 
+  trigger the settlement confirmation flow.
+
+FEATURE C — WHATSAPP NUDGE ENGINE (Full Implementation)
+  Nudge message template (multi-line):
+  
+  "Hey {name}! 👋
+  
+  Just a friendly reminder — ₹{amount} is pending for 
+  *{expenseName}* in our *{groupName}* group.
+  
+  You can pay me directly:
+  🔗 UPI: {upiId}
+  📲 GPay: {deeplink}
+  
+  Or scan this QR 👇 [attach QR screenshot]
+  
+  Settle up on BharatSplit: {groupLink}
+  
+  Thanks! 🙏"
+  
+  Implementation: 
+    1. Generate the message string with all values interpolated.
+    2. Encode: encodeURIComponent(message)
+    3. Open: https://wa.me/{phoneNumber}?text={encodedMessage}
+       OR:   whatsapp://send?text={encodedMessage} (mobile intent)
+    4. Log the nudge to /nudges collection.
+    5. Enforce rate limiting: max 1 nudge per debtor per 24 hours 
+       per expense (check in Firestore before allowing).
+    6. Show "Nudge sent!" toast with animated checkmark.
+    7. On expense card: show "Nudged X hours ago" label after nudge.
+
+FEATURE D — TRUST SCORE SYSTEM
+  Computed by Cloud Function on a daily schedule:
+  
+  Score components (0-100):
+    + Settlement speed (pays within 24h = +20pts)
+    + Settlement rate (% of debts cleared = +30pts)  
+    + Group activity (active member = +10pts)
+    + Verification (phone verified = +20pts, UPI set = +20pts)
+  
+  Display: badge on profile and friend cards.
+    90-100 : 🌟 "Trusted" (emerald badge)
+    70-89  : ✅ "Reliable" (indigo badge)
+    50-69  : 👍 "Good" (blue badge)
+    <50    : ⚠️ "New" (gray badge)
+  
+  Never show the raw number publicly — only the label + icon.
+  Used internally to surface "good payer" indicators.
+
+FEATURE E — EXPENSE CATEGORIES (Complete Set)
+  Food & Drinks  : 🍽️ Restaurant, ☕ Chai/Coffee, 🛒 Groceries, 
+                   🍺 Alcohol, 🍕 Food Delivery, 🎂 Party Food
+  Travel         : ✈️ Flights, 🚂 Train, 🚌 Bus, 🚕 Cab/Auto, 
+                   ⛽ Petrol, 🅿️ Parking, 🛣️ Toll
+  Stay           : 🏨 Hotel, 🏠 Airbnb, ⛺ Camping
+  Activities     : 🎟️ Entry Tickets, 🏄 Adventure, 🎬 Movie, 
+                   🎮 Gaming, 🏋️ Gym
+  Utilities      : 💡 Electricity, 💧 Water, 📡 Internet, 📱 Recharge, 
+                   🔧 Maintenance
+  Shopping       : 👕 Clothes, 📦 Amazon/Online, 🛍️ Market
+  Entertainment  : 🎪 Events, 🎸 Concerts, 🎲 Games
+  Services       : 🧹 Maid, 👨‍🍳 Cook, 🚿 Laundry, 💈 Salon
+  Other          : 📋 Miscellaneous, 🎁 Gifts, 💊 Medical, 📚 Books
+
+FEATURE F — OCR RECEIPT SCANNER (Fully Implemented)
+  User taps camera icon on Add Expense screen.
+  Options: Camera | Gallery.
+  Image is uploaded to Firebase Storage at receipts/{groupId}/{timestamp}.
+  
+  Cloud Function triggers on Storage upload:
+    1. Calls Google Cloud Vision API (TEXT_DETECTION).
+    2. Parses response to extract:
+         - Total amount (regex for ₹, Rs, Total, Grand Total)
+         - Line items (table structure detection)
+         - Date of bill
+         - Merchant name
+    3. Returns structured JSON to client.
+  
+  Client shows "Review Scan" modal:
+    - Extracted amount (editable)
+    - Detected line items as checklist (user can toggle per-item)
+    - "Assign items to members" — drag/tap line items to assign to 
+      specific group members (enables item-level splitting)
+    - If OCR confidence < 70%, highlight field in amber with edit prompt.
+
+FEATURE G — MULTI-LANGUAGE SUPPORT
+  Use i18next with react-i18next.
+  Languages: English (en), Hindi (hi), Tamil (ta), Telugu (te), 
+             Bengali (bn).
+  
+  Translate: all UI labels, all activity feed strings, all 
+  notification messages, all error messages.
+  
+  Currency always in INR/₹ regardless of language.
+  Numbers formatted per locale (e.g., 1,00,000 Indian numbering).
+  
+  Language selector in onboarding (step 0) and in Account settings.
+
+FEATURE H — OFFLINE MODE & SYNC
+  Use React Query's stale-while-revalidate strategy.
+  Cache all group data, expense lists, and member profiles in 
+  IndexedDB via Firestore's offline persistence.
+  
+  Offline indicators: 
+    - Subtle amber banner "You're offline — viewing cached data"
+    - Add Expense still works offline (queues to Firestore pending)
+    - Sync animation when connection restored
+  
+  Firestore offline persistence: enableIndexedDbPersistence(db)
+
+FEATURE I — EXPORT & REPORTS
+  Cloud Function: generateGroupReport(groupId, format)
+  
+  PDF Report includes:
+    - Group header (name, members, date range)
+    - Expense table (date, title, category, amount, paid by, 
+      split type)
+    - Category breakdown pie chart (rendered server-side)
+    - Final balance summary
+    - Settlement history
+  
+  CSV Export: flat expense table, downloadable.
+  
+  Share via WhatsApp: "Here's our Goa Trip expense report: [link]"
+
+FEATURE J — SMART NOTIFICATIONS (FCM)
+  Implement Cloud Functions triggers for:
+  
+  ON NEW EXPENSE:
+    Notify all group members except creator:
+    "💸 {actor} added ₹{amount} for {title} in {group}. 
+     Your share: ₹{userShare}"
+  
+  ON SETTLEMENT REQUEST:
+    Notify creditor:
+    "✅ {debtor} says they've paid you ₹{amount} for {group}. 
+     Confirm?"
+  
+  ON BUDGET THRESHOLD:
+    Notify all members:
+    "⚠️ {group} has used {pct}% of your ₹{budget} budget!"
+  
+  ON NUDGE:
+    Notify debtor (in-app):
+    "👋 {creditor} reminded you about ₹{amount} pending in {group}"
+  
+  DAILY DIGEST (9 AM):
+    "You have ₹{totalOwed} pending across {n} groups. 
+     Settle up today!"
+  
+  All notifications deep-link to the relevant group or expense.
+
+FEATURE K — EXPENSE REACTIONS & COMMENTS
+  On each expense card, allow:
+  - Emoji reactions: 😂 😤 🙏 👍 💀 (tap to toggle)
+    Counts shown as pills. Real-time via Firestore.
+  - Comments thread: collapsible below expense.
+    Each comment: avatar, text, timestamp.
+    @mention support: type @ to see member list, tap to mention.
+    Mentioned member gets push notification.
+
+FEATURE L — SPLIT POLLS (GROUP DECISION MAKING)
+  Group admin can create a poll:
+    "Where should we eat?" 
+    Options: user-entered (up to 6)
+  Members vote (single choice).
+  Live results bar chart updates in real-time.
+  Creator can close poll and mark result.
+  Winning option creates a suggested expense automatically.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 5 — FIRESTORE SECURITY RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Write production-grade security rules:
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Users can only read/write their own profile
+    match /users/{uid} {
+      allow read: if request.auth != null;  // needed for username search
+      allow write: if request.auth.uid == uid;
+    }
+    
+    // Username namespace — write once, never delete
+    match /usernames/{username} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null 
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    
+    // Groups — only members can read
+    match /groups/{groupId} {
+      allow read: if request.auth.uid in resource.data.members;
+      allow create: if request.auth != null;
+      allow update: if request.auth.uid in resource.data.members;
+      allow delete: if request.auth.uid == resource.data.adminUid;
+      
+      // Sub-collections inherit group membership check
+      match /expenses/{expenseId} {
+        allow read, write: if request.auth.uid in 
+          get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+      }
+      
+      match /settlements/{settlementId} {
+        allow read: if request.auth.uid in 
+          get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow create: if request.auth.uid == request.resource.data.from;
+        allow update: if request.auth.uid == resource.data.to;
+      }
+      
+      match /activity/{activityId} {
+        allow read: if request.auth.uid in 
+          get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow create: if request.auth.uid in 
+          get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow update, delete: if false;
+      }
+    }
+    
+    // Friendships
+    match /friendships/{compositeId} {
+      allow read, write: if request.auth.uid in resource.data.uids;
+    }
+  }
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 6 — COMPONENT ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Organize the codebase as follows (generate every file):
+
+src/
+├── components/
+│   ├── ui/              # Primitives: Button, Input, Modal, Badge, 
+│   │                    # Avatar, Spinner, Toast, ProgressBar, Tabs,
+│   │                    # BottomSheet, EmptyState, ErrorBoundary
+│   ├── expense/         # ExpenseCard, AddExpenseModal, SplitEditor,
+│   │                    # CategoryPicker, ReceiptUploader, OCRReview
+│   ├── group/           # GroupCard, GroupHeader, BudgetBar, 
+│   │                    # MemberRow, BalanceChart, SettleFlow
+│   ├── feed/            # ActivityItem, FeedFilter
+│   ├── friends/         # FriendCard, FriendSearch, FriendProfile
+│   ├── payment/         # UPIModal, QRDisplay, AppPayButton, 
+│   │                    # NudgeButton, SettlementConfirm
+│   └── layout/          # BottomNav, PageWrapper, AnimatedPage
+│
+├── screens/             # One file per screen listed above
+├── hooks/               # useAuth, useGroup, useExpense, useFriends,
+│                        # useNotifications, useBalance, useNudge,
+│                        # useOCR, useDebounce, useHaptic
+├── store/               # Zustand slices: authStore, uiStore
+├── lib/                 # firebase.ts, firestore.ts, storage.ts,
+│                        # upiUtils.ts, debtAlgo.ts, i18n.ts,
+│                        # formatters.ts, validators.ts
+├── functions/           # Cloud Functions source
+│   ├── src/
+│   │   ├── debtSimplify.ts
+│   │   ├── ocrProcessor.ts
+│   │   ├── reportGenerator.ts
+│   │   ├── nudgeScheduler.ts
+│   │   ├── trustScoreCalculator.ts
+│   │   └── notifications.ts
+└── types/               # All TypeScript interfaces matching 
+                         # the Firestore data model above
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 7 — QUALITY GATES (enforce all of these)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PERFORMANCE
+  - Lighthouse mobile score ≥ 90 (performance, accessibility, PWA)
+  - First Contentful Paint < 1.5s on 4G
+  - All images: WebP format, lazy loaded
+  - Code-split per route with React.lazy + Suspense
+  - Firestore queries always use composite indexes, never full scans
+  - Paginate all lists (25 items per page)
+
+ACCESSIBILITY
+  - All interactive elements: minimum 44×44px tap target
+  - ARIA labels on all icon-only buttons
+  - Keyboard navigable (tab order correct)
+  - Sufficient color contrast (WCAG AA minimum)
+  - Screen reader announcements on route change
+
+ERROR HANDLING
+  - Every async operation: loading state, error state, empty state
+  - Network errors: friendly toast with retry CTA
+  - Firestore errors: map error codes to user-readable messages
+  - Form validation: inline real-time error messages
+  - Global ErrorBoundary with "Something went wrong" fallback
+
+SECURITY
+  - Never log or expose UPI IDs in console
+  - Sanitize all user-generated text (DOMPurify for any HTML)
+  - Rate-limit sensitive operations (username claim, nudges) 
+    via Firestore transactions
+  - Firebase App Check enabled (reCAPTCHA v3)
+
+INDIAN UX CONSIDERATIONS
+  - Currency: always ₹, comma-formatted (₹1,00,000 not ₹100,000)
+  - Numbers: Indian number system (lakh, crore display at large values)
+  - Dates: DD/MM/YYYY format as default
+  - Phone: +91 prefix auto-applied
+  - Greeting copy: "Kal settle kar dena 😄" style, 
+    mix of casual Hinglish in empty states / tooltips
+  - All UPI app logos: proper brand colors (GPay blue, 
+    PhonePe purple, Paytm blue, BHIM orange)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 8 — EXECUTION INSTRUCTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Start with the design system and shared UI primitives.
+2. Build auth flow end-to-end before any main screens.
+3. Implement Firestore hooks before building components 
+   that depend on them.
+4. Build screens in order of the screen map above.
+5. Wire all Cloud Functions before marking any feature complete.
+6. Run Lighthouse audit. Fix any score below 90.
+7. Test all UPI deep-links on actual Android device.
+8. Test offline mode by disabling network mid-session.
+9. Verify all Firestore security rules with the Firebase 
+   Rules Playground.
+10. Final: generate a README.md with setup instructions, 
+    environment variable list, and deployment guide 
+    (Firebase CLI commands).
+
+DO NOT stop after one screen. DO NOT use placeholder text 
+like "// TODO: implement". DO NOT skip animations. 
+Build the ENTIRE app in sequence. When you finish each 
+screen, state "✅ SCREEN [N] COMPLETE" before moving on.
+
+GO.
+```
+
+---
+
+## 📋 FEATURE EXPANSION SUMMARY
+
+Here's a quick overview of everything added beyond your original spec:
+
+**New screens added:** Splash, Notification Permission, Analytics Dashboard, Budget Alert Full Screen, Recurring Expenses Manager, Group Templates, Friend Profile sheet — 7 additional screens.
+
+**New features brainstormed and fully specced:**
+
+| Feature | What it does |
+|---|---|
+| 🔢 Debt Simplification Engine | Cloud Function that minimizes total transactions needed to settle a group |
+| ⭐ Trust Score System | Reputation system based on payment speed and reliability |
+| 📸 OCR Receipt Scanner | Fully implemented — Vision API extracts totals and line items |
+| 💬 Comments & Reactions | Emoji reactions + threaded comments with @mentions |
+| 🗳️ Split Polls | Group voting on decisions that auto-creates expense suggestions |
+| 🔁 Recurring Expenses | Auto-add monthly rent, subscriptions via Cloud Function scheduler |
+| 🌐 Multi-language | i18next with 5 Indian languages |
+| 📶 Offline Mode | IndexedDB persistence + sync queue |
+| 📊 Analytics Dashboard | Spending charts by category, group, and monthly trend |
+| 📄 Export & Reports | PDF/CSV generation via Cloud Function |
+| 🔔 Smart FCM Notifications | 6 different push notification types with deep-links |
+| 📁 Group Templates | Pre-configured setups for Trip, Flat, Office, Event |
+| 🛡️ Production Security Rules | Full Firestore rules covering all edge cases |
+| 🏗️ Full Component Architecture | Every folder, file, and hook named and organized |
