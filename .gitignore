@@ -10,6 +10,7 @@ out-tsc
 
 # dependencies
 node_modules
+**/node_modules
 
 # IDEs and editors
 /.idea
@@ -19,13 +20,21 @@ node_modules
 *.launch
 .settings/
 *.sublime-workspace
-
-# IDE - VSCode
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# environment variables
+.env
+.env.*
+**/.env
+**/.env.*
+
+# model data / logs
+.gemini/
+.agents/
 
 # misc
 /.sass-cache
@@ -41,8 +50,11 @@ testem.log
 .DS_Store
 Thumbs.db
 
-.cursor/rules/nx-rules.mdc
-.github/instructions/nx.instructions.md
+# Project specific
+.replit
+.replitignore
+replit.md
+attached_assets/
 
 # Replit
 .cache/
