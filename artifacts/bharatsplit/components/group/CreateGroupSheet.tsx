@@ -42,7 +42,7 @@ export function CreateGroupSheet({ visible, onClose, onCreated }: Props) {
   async function searchUsers(q: string) {
     setSearchUser(q);
     if (q.length < 2) { setSearchResults([]); return; }
-    const { data } = await supabase.from("profiles").select("id, display_name, username").ilike("username", `%${q}%`).limit(5);
+    const { data } = await supabase.from("splitwise_profiles").select("id, display_name, username").ilike("username", `%${q}%`).limit(5);
     setSearchResults((data || []) as { id: string; display_name: string; username: string }[]);
   }
 

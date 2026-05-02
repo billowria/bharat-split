@@ -32,7 +32,7 @@ export default function FriendsScreen() {
     if (!user) return;
     setLoading(true);
     const { data } = await supabase
-      .from("friendships")
+      .from("splitwise_friendships")
       .select("id, initiator_uid, status, uids")
       .contains("uids", [user.id])
       .eq("status", "accepted");
@@ -40,13 +40,13 @@ export default function FriendsScreen() {
     if (data) {
       const friendIds = data.map(f => f.uids.find((u: string) => u !== user.id)).filter(Boolean);
       if (friendIds.length) {
-        const { data: profiles } = await supabase.from("profiles").select("id, display_name, username, avatar_url, upi_apps").in("id", friendIds);
+        const { data: profiles } = await supabase.from("splitwise_profiles").select("id, display_name, username, avatar_url, upi_apps").in("id", friendIds);
         setFriends((profiles || []) as Friend[]);
       }
     }
 
     const { data: pending } = await supabase
-      .from("friendships")
+      .from("splitwise_friendships")
       .select("id, initiator_uid, uids")
       .contains("uids", [user.id])
       .eq("status", "pending")
@@ -54,7 +54,7 @@ export default function FriendsScreen() {
 
     if (pending) {
       const initiatorIds = pending.map(r => r.initiator_uid);
-      const { data: profiles } = await supabase.from("profiles").select("id, display_name, username").in("id", initiatorIds);
+      const { data: profiles } = await supabase.from("splitwise_profiles").select("id, display_name, username").in("id", initiatorIds);
       setRequests(pending.map(r => {
         const p = (profiles || []).find((x: any) => x.id === r.initiator_uid);
         return { id: r.id, initiator_uid: r.initiator_uid, display_name: p?.display_name || "?", username: p?.username || "?" };
@@ -69,7 +69,7 @@ export default function FriendsScreen() {
     clearTimeout(timer);
     if (q.length < 2) { setSearchResults([]); return; }
     timer = setTimeout(async () => {
-      const { data } = await supabase.from("profiles").select("id, display_name, username, avatar_url, upi_apps").ilike("username", `%${q}%`).neq("id", user?.id).limit(8);
+      const { data } = await supabase.from("splitwise_profiles").select("id, display_name, username, avatar_url, upi_apps").ilike("username", `%${q}%`).neq("id", user?.id).limit(8);
       setSearchResults((data || []) as Friend[]);
     }, 400);
   }
@@ -77,13 +77,13 @@ export default function FriendsScreen() {
   async function sendFriendRequest(toId: string) {
     if (!user) return;
     const compositeId = [user.id, toId].sort().join("_");
-    await supabase.from("friendships").upsert({ id: compositeId, uids: [user.id, toId], status: "pending", initiator_uid: user.id });
+    await supabase.from("splitwise_friendships").upsert({ id: compositeId, uids: [user.id, toId], status: "pending", initiator_uid: user.id });
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSearchResults(prev => prev.filter(r => r.id !== toId));
   }
 
   async function acceptRequest(requestId: string) {
-    await supabase.from("friendships").update({ status: "accepted" }).eq("id", requestId);
+    await supabase.from("splitwise_friendships").update({ status: "accepted" }).eq("id", requestId);
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     loadFriends();
   }

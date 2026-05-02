@@ -34,7 +34,7 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     setLoading(true);
     const { data } = await supabase
-      .from("groups")
+      .from("splitwise_groups")
       .select("*")
       .contains("members", [user.id])
       .eq("is_archived", false)
@@ -46,7 +46,7 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   const createGroup = useCallback(async (data: Partial<Group>): Promise<Group | null> => {
     if (!user) return null;
     const { data: group, error } = await supabase
-      .from("groups")
+      .from("splitwise_groups")
       .insert({ ...data, admin_uid: user.id, members: [user.id, ...(data.members || [])], currency: "INR", total_spent: 0, is_archived: false })
       .select()
       .single();
@@ -61,7 +61,7 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
 
   const getExpenses = useCallback(async (groupId: string): Promise<Expense[]> => {
     const { data } = await supabase
-      .from("expenses")
+      .from("splitwise_expenses")
       .select("*")
       .eq("group_id", groupId)
       .eq("is_settled", false)
@@ -71,30 +71,30 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
 
   const addExpense = useCallback(async (groupId: string, expense: Partial<Expense>) => {
     if (!user) return;
-    await supabase.from("expenses").insert({ ...expense, group_id: groupId, created_by: user.id, is_settled: false });
+    await supabase.from("splitwise_expenses").insert({ ...expense, group_id: groupId, created_by: user.id, is_settled: false });
     const group = groups.find(g => g.id === groupId);
     if (group) {
-      await supabase.from("groups").update({ total_spent: (group.total_spent || 0) + (expense.amount || 0) }).eq("id", groupId);
+      await supabase.from("splitwise_groups").update({ total_spent: (group.total_spent || 0) + (expense.amount || 0) }).eq("id", groupId);
       setGroups(prev => prev.map(g => g.id === groupId ? { ...g, total_spent: (g.total_spent || 0) + (expense.amount || 0) } : g));
     }
   }, [user, groups]);
 
   const deleteExpense = useCallback(async (groupId: string, expenseId: string) => {
-    await supabase.from("expenses").delete().eq("id", expenseId).eq("group_id", groupId);
+    await supabase.from("splitwise_expenses").delete().eq("id", expenseId).eq("group_id", groupId);
   }, []);
 
   const getSettlements = useCallback(async (groupId: string): Promise<Settlement[]> => {
-    const { data } = await supabase.from("settlements").select("*").eq("group_id", groupId).order("created_at", { ascending: false });
+    const { data } = await supabase.from("splitwise_settlements").select("*").eq("group_id", groupId).order("created_at", { ascending: false });
     return (data || []) as Settlement[];
   }, []);
 
   const addSettlement = useCallback(async (groupId: string, settlement: Partial<Settlement>) => {
     if (!user) return;
-    await supabase.from("settlements").insert({ ...settlement, group_id: groupId, confirmed_by_creditor: false });
+    await supabase.from("splitwise_settlements").insert({ ...settlement, group_id: groupId, confirmed_by_creditor: false });
   }, [user]);
 
   const confirmSettlement = useCallback(async (groupId: string, settlementId: string) => {
-    await supabase.from("settlements").update({ confirmed_by_creditor: true }).eq("id", settlementId).eq("group_id", groupId);
+    await supabase.from("splitwise_settlements").update({ confirmed_by_creditor: true }).eq("id", settlementId).eq("group_id", groupId);
   }, []);
 
   const getGroupBalances = useCallback((groupId: string, members: string[], expenses: Expense[]): Record<string, number> => {
@@ -126,7 +126,7 @@ export function GroupsProvider({ children }: { children: React.ReactNode }) {
   const fetchMemberProfiles = useCallback(async (uids: string[]) => {
     const missing = uids.filter(uid => !memberProfiles[uid]);
     if (missing.length === 0) return;
-    const { data } = await supabase.from("profiles").select("id, display_name, avatar_url, upi_id").in("id", missing);
+    const { data } = await supabase.from("splitwise_profiles").select("id, display_name, avatar_url, upi_id").in("id", missing);
     if (data) {
       const map: typeof memberProfiles = {};
       data.forEach(p => { map[p.id] = p; });

@@ -26,7 +26,7 @@ export default function OnboardingScreen() {
     if (val.length < 3) { setUsernameStatus("idle"); return; }
     setUsernameStatus("checking");
     timer = setTimeout(async () => {
-      const { data } = await supabase.from("profiles").select("id").eq("username", val).single();
+      const { data } = await supabase.from("splitwise_profiles").select("id").eq("username", val).single();
       setUsernameStatus(data ? "taken" : "available");
     }, 400);
   }
@@ -39,7 +39,7 @@ export default function OnboardingScreen() {
     if (!displayName.trim() || !username.trim()) { Alert.alert("Required", "Enter your name and username."); return; }
     if (usernameStatus !== "available") { Alert.alert("Username", "Choose an available username."); return; }
     setLoading(true);
-    const { error } = await supabase.from("profiles").upsert({
+    const { error } = await supabase.from("splitwise_profiles").upsert({
       id: user!.id,
       display_name: displayName.trim(),
       username: username.trim(),

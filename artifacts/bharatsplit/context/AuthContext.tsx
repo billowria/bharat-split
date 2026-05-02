@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function fetchProfile(uid: string) {
-    const { data } = await supabase.from("profiles").select("*").eq("id", uid).single();
+    const { data } = await supabase.from("splitwise_profiles").select("*").eq("id", uid).single();
     if (data) setProfile(data as UserProfile);
     setLoading(false);
   }
@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function updateProfile(updates: Partial<UserProfile>) {
     if (!user) return;
-    const { data } = await supabase.from("profiles").update(updates).eq("id", user.id).select().single();
+    const { data } = await supabase.from("splitwise_profiles").update(updates).eq("id", user.id).select().single();
     if (data) setProfile(data as UserProfile);
   }
 
