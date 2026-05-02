@@ -1,0 +1,14 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "d7yiFJh3Kd6mVfBWB04ky"
+uri = "file://artifacts/bharatsplit/assets/images/icon.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "85NMZaT5qYpvmV7Q02ZjI"
+uri = "file://artifacts/bharatsplit/assets/images/splash.png"
+type = "image"
+title = "generated_image"
